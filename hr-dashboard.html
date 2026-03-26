@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人才盘点运营工作台 - HR端</title>
+    <!-- 引入 Vue 和 Element Plus (清新科技风 UI 组件) -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <!-- 引入 ECharts 用于图表展示 -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #00B4D8; /* 清新科技蓝 */
+            --primary-light: #E0FBFC;
+            --secondary-color: #0077B6;
+            --bg-color: #F8F9FA;
+            --panel-bg: #FFFFFF;
+            --text-main: #2B2D42;
+            --text-sub: #8D99AE;
+            --success: #38B000;
+            --warning: #FF9F1C;
+            --danger: #EF233C;
+        }
+
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg-color); color: var(--text-main); margin: 0; padding: 0; }
+        .layout { display: flex; height: 100vh; overflow: hidden; }
+
+        /* 侧边栏 */
+        .sidebar { width: 220px; background: #FFFFFF; box-shadow: 2px 0 8px rgba(0,0,0,0.05); display: flex; flex-direction: column; z-index: 10; }
+        .logo-area { height: 70px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; color: var(--secondary-color); border-bottom: 1px solid #f0f0f0; }
+        .logo-area img { height: 28px; margin-right: 8px; }
+        .nav-menu { padding: 15px 10px; flex: 1; display: flex; flex-direction: column; gap: 8px;}
+        .nav-item { padding: 12px 15px; border-radius: 8px; cursor: pointer; color: var(--text-sub); transition: all 0.3s ease; display: flex; align-items: center; }
+        .nav-item:hover { background: var(--primary-light); color: var(--primary-color); }
+        .nav-item.active { background: var(--primary-color); color: white; font-weight: 500; box-shadow: 0 4px 10px rgba(0,180,216,0.3); }
+
+        /* 内容区 */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header { height: 60px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .header-title { font-size: 16px; font-weight: 600; color: var(--text-main); }
+
+        .page-container { flex: 1; padding: 24px; overflow-y: auto; }
+        .card-panel { background: var(--panel-bg); border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); }
+        .panel-title { font-size: 18px; font-weight: bold; margin-bottom: 20px; display: flex; align-items: center; }
+        .panel-title::before { content: ''; display: inline-block; width: 4px; height: 18px; background: var(--primary-color); border-radius: 2px; margin-right: 10px; }
+
+        /* 进度条 */
+        .progress-container { display: flex; justify-content: space-between; position: relative; margin-bottom: 40px; padding: 0 20px; }
+        .progress-line { position: absolute; top: 18px; left: 40px; right: 40px; height: 2px; background: #e0e0e0; z-index: 1; }
+        .progress-line-active { position: absolute; top: 18px; left: 40px; height: 2px; background: var(--primary-color); z-index: 2; transition: width 0.5s ease; }
+        .step-item { display: flex; flex-direction: column; align-items: center; z-index: 3; position: relative; width: 80px; cursor: pointer; }
+        .step-circle { width: 36px; height: 36px; border-radius: 50%; background: white; border: 2px solid #e0e0e0; display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--text-sub); transition: all 0.3s; }
+        .step-text { margin-top: 10px; font-size: 13px; color: var(--text-sub); text-align: center; font-weight: 500; }
+        .step-item.completed .step-circle { background: var(--primary-color); border-color: var(--primary-color); color: white; }
+        .step-item.completed .step-text { color: var(--primary-color); }
+        .step-item.active .step-circle { border-color: var(--primary-color); color: var(--primary-color); box-shadow: 0 0 0 4px var(--primary-light); }
+        .step-item.active .step-text { color: var(--primary-color); font-weight: bold; }
+
+        /* 统一的过度动画 */
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(10px); }
+
+        .empty-state { padding: 60px 0; text-align: center; color: var(--text-sub); }
+        .empty-icon { font-size: 48px; margin-bottom: 15px; opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <div id="app" class="layout">
+        <!-- 左侧边栏导航 -->
+        <div class="sidebar">
+            <div class="logo-area">🎯 AI人才盘点系统</div>
+            <div class="nav-menu">
+                <div v-for="(item, index) in menuItems" :key="index"
+                     :class="['nav-item', { active: activeMenu === index }]"
+                     @click="switchMenu(index)">
+                    {{ item.icon }} {{ item.name }}
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="header">
+                <div class="header-title">HR端 / {{ menuItems[activeMenu].name }}</div>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <el-tag type="success" effect="light" round>AI智能监控中</el-tag>
+                    <el-avatar size="small" style="background: var(--primary-color);">HR</el-avatar>
+                </div>
+            </div>
+
+            <div class="page-container" style="padding-bottom: 80px;">
+                <transition name="fade" mode="out-in">
+                    <!-- 页面 1：盘点推进工作台 -->
+                    <div v-if="activeMenu === 0" key="page0">
+                        <!-- 数据统计 -->
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px;">
+                            <el-card shadow="hover" :body-style="{ padding: '20px', display: 'flex', alignItems: 'center' }">
+                                <div style="font-size: 30px; margin-right: 15px; color: var(--success);">👥</div>
+                                <div><div style="font-size: 24px; font-weight: bold;">1,245</div><div style="font-size: 13px; color: var(--text-sub);">本次盘点总人数</div></div>
+                            </el-card>
+                            <el-card shadow="hover" :body-style="{ padding: '20px', display: 'flex', alignItems: 'center' }">
+                                <div style="font-size: 30px; margin-right: 15px; color: var(--primary-color);">📊</div>
+                                <div><div style="font-size: 24px; font-weight: bold;">68%</div><div style="font-size: 13px; color: var(--text-sub);">整体完成率</div></div>
+                            </el-card>
+                            <el-card shadow="hover" :body-style="{ padding: '20px', display: 'flex', alignItems: 'center' }">
+                                <div style="font-size: 30px; margin-right: 15px; color: var(--danger);">⚠️</div>
+                                <div><div style="font-size: 24px; font-weight: bold;">3</div><div style="font-size: 13px; color: var(--text-sub);">逾期部门数</div></div>
+                            </el-card>
+                            <el-card shadow="hover" :body-style="{ padding: '20px', display: 'flex', alignItems: 'center' }">
+                                <div style="font-size: 30px; margin-right: 15px; color: var(--warning);">🤖</div>
+                                <div><div style="font-size: 24px; font-weight: bold;">124</div><div style="font-size: 13px; color: var(--text-sub);">AI预警风险项</div></div>
+                            </el-card>
+                        </div>
+
+                        <div class="card-panel">
+                            <div class="panel-title">人才盘点全流程推进监控</div>
+                            <div class="progress-container">
+                                <div class="progress-line"></div>
+                                <div class="progress-line-active" :style="{ width: (currentStep * 16.6) + '%' }"></div>
+                                <div v-for="(step, index) in steps" :key="index"
+                                     :class="['step-item', { completed: index < currentStep, active: index === currentStep }]"
+                                     @click="changeStep(index)">
+                                    <div class="step-circle">{{ index < currentStep ? '✓' : index + 1 }}</div>
+                                    <div class="step-text">{{ step }}</div>
+                                </div>
+                            </div>
+
+                            <el-table :data="tableData" style="width: 100%" v-loading="loading">
+                                <el-table-column prop="dept" label="部门名称" width="180"></el-table-column>
+                                <el-table-column prop="manager" label="负责人"></el-table-column>
+                                <el-table-column label="完成进度" width="250">
+                                    <template #default="scope">
+                                        <el-progress :percentage="scope.row.progress" :status="scope.row.status === '逾期' ? 'exception' : ''"></el-progress>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="当前状态" width="120" align="center">
+                                    <template #default="scope">
+                                        <el-tag :type="scope.row.status === '已完成' ? 'success' : (scope.row.status === '逾期' ? 'danger' : 'primary')">{{ scope.row.status }}</el-tag>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="操作" fixed="right">
+                                    <template #default="scope">
+                                        <el-button type="primary" link size="small" @click="handleDetail(scope.row)">查看详情</el-button>
+                                        <el-button v-if="scope.row.status !== '已完成'" type="warning" link size="small" @click="handleRemind(scope.row)">一键催办</el-button>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </div>
+                    </div>
+
+                    <!-- 页面 2：线上校准会管理 -->
+                    <div v-else-if="activeMenu === 1" key="page1">
+                        <div class="card-panel">
+                            <div class="panel-title">待组织的校准会</div>
+                            <el-table :data="meetingData" style="width: 100%">
+                                <el-table-column prop="name" label="会议名称" width="250"></el-table-column>
+                                <el-table-column prop="time" label="建议时间" width="200"></el-table-column>
+                                <el-table-column prop="participants" label="参会人"></el-table-column>
+                                <el-table-column prop="status" label="状态" width="100">
+                                    <template #default="scope"><el-tag type="info">{{ scope.row.status }}</el-tag></template>
+                                </el-table-column>
+                                <el-table-column label="操作" width="150">
+                                    <template #default="scope">
+                                        <el-button type="primary" size="small" @click="scheduleMeeting">发起预约</el-button>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </div>
+                    </div>
+
+                    <!-- 页面 3：核心人才池运营 -->
+                    <div v-else-if="activeMenu === 2" key="page2">
+                        <div class="card-panel">
+                            <div class="panel-title" style="justify-content: space-between;">
+                                <span>核心人才库 (7/8/9格)</span>
+                                <el-button type="success" size="small" icon="el-icon-plus">新建人才池</el-button>
+                            </div>
+                            <div style="display: flex; gap: 20px;">
+                                <el-card shadow="hover" style="flex: 1; cursor: pointer; text-align: center;" @click="showPoolDetail('高管继任池')">
+                                    <div style="font-size: 24px; color: #d97706; margin-bottom: 10px;">👑</div>
+                                    <div style="font-weight: bold;">高管继任池 (15人)</div>
+                                </el-card>
+                                <el-card shadow="hover" style="flex: 1; cursor: pointer; text-align: center;" @click="showPoolDetail('技术专家池')">
+                                    <div style="font-size: 24px; color: #00B4D8; margin-bottom: 10px;">💻</div>
+                                    <div style="font-weight: bold;">技术专家池 (42人)</div>
+                                </el-card>
+                                <el-card shadow="hover" style="flex: 1; cursor: pointer; text-align: center;" @click="showPoolDetail('高潜管培生')">
+                                    <div style="font-size: 24px; color: #38B000; margin-bottom: 10px;">🌱</div>
+                                    <div style="font-weight: bold;">高潜管培生池 (28人)</div>
+                                </el-card>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 其他页面占位 -->
+                    <div v-else key="empty" class="card-panel empty-state">
+                        <div class="empty-icon">🚧</div>
+                        <h3>{{ menuItems[activeMenu].name }} 模块正在开发中</h3>
+                        <p>该功能将于下一个版本上线，敬请期待。</p>
+                        <el-button style="margin-top: 20px;" @click="activeMenu = 0">返回首页</el-button>
+                    </div>
+                </transition>
+            </div>
+
+            <!-- 底部浮动栏，仅在盘点工作台显示 -->
+            <div v-if="activeMenu === 0" style="position: fixed; bottom: 0; right: 0; width: calc(100% - 220px); height: 60px; background: white; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; padding: 0 30px; z-index: 100;">
+                <div style="color: var(--text-sub); font-size: 14px;">通知：3个部门产生15条强平校验预警，需重点关注。</div>
+                <el-button type="primary" style="background: var(--primary-color);">推进至下一阶段</el-button>
+            </div>
+        </div>
+
+        <!-- 查看详情弹窗 -->
+        <el-dialog v-model="dialogVisible" :title="`${currentRow?.dept} - 盘点详情`" width="50%">
+            <el-alert title="AI 分析提示" type="info" :closable="false" show-icon style="margin-bottom: 20px;">
+                该部门当前进度滞后，建议直接联系负责人 {{ currentRow?.manager }}。
+            </el-alert>
+            <el-descriptions border :column="2">
+                <el-descriptions-item label="部门名称">{{ currentRow?.dept }}</el-descriptions-item>
+                <el-descriptions-item label="负责人">{{ currentRow?.manager }}</el-descriptions-item>
+                <el-descriptions-item label="完成进度">{{ currentRow?.progress }}%</el-descriptions-item>
+                <el-descriptions-item label="当前状态"><el-tag :type="currentRow?.status === '逾期' ? 'danger' : 'primary'">{{ currentRow?.status }}</el-tag></el-descriptions-item>
+            </el-descriptions>
+            <template #footer>
+                <el-button @click="dialogVisible = false">关闭</el-button>
+                <el-button type="primary" @click="handleRemind(currentRow); dialogVisible = false">立即催办</el-button>
+            </template>
+        </el-dialog>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+        createApp({
+            setup() {
+                const activeMenu = ref(0);
+                const menuItems = [
+                    { name: '盘点推进工作台', icon: '📊' },
+                    { name: '线上校准会管理', icon: '👥' },
+                    { name: '核心人才池运营', icon: '⭐' },
+                    { name: '盘点规则配置', icon: '⚙️' },
+                    { name: 'AI数据分析报表', icon: '📈' },
+                    { name: '系统设置', icon: '🔧' }
+                ];
+
+                const switchMenu = (index) => { activeMenu.value = index; };
+
+                // 页面 1 的数据
+                const steps = ['启动准备', '信息同步', '潜力评估', '系统预盘', '线上校准', '结果生成', '结果备案'];
+                const currentStep = ref(2);
+                const loading = ref(false);
+                const tableData = ref([
+                    { dept: '技术研发部', manager: '张三', progress: 85, status: '进行中' },
+                    { dept: '产品设计部', manager: '李四', progress: 100, status: '已完成' },
+                    { dept: '市场营销部', manager: '王五', progress: 40, status: '逾期' },
+                ]);
+
+                const changeStep = (index) => {
+                    currentStep.value = index; loading.value = true;
+                    setTimeout(() => { loading.value = false; }, 400);
+                };
+
+                const dialogVisible = ref(false);
+                const currentRow = ref(null);
+                const handleDetail = (row) => { currentRow.value = row; dialogVisible.value = true; };
+                const handleRemind = (row) => {
+                    ElementPlus.ElMessage.success(`已向 ${row.manager} 发送飞书催办提醒！`);
+                };
+
+                // 页面 2 的数据
+                const meetingData = ref([
+                    { name: '技术研发部 - O级别人才校准会', time: '2026-03-28 14:00', participants: 'CTO, 张三, HRBP', status: '待组织' },
+                    { name: '市场营销部 - 核心人才校准会', time: '2026-03-30 10:00', participants: 'CMO, 王五, HRBP', status: '待组织' }
+                ]);
+                const scheduleMeeting = () => { ElementPlus.ElMessage.success('已拉起飞书日历会议邀请。'); };
+
+                // 页面 3 的方法
+                const showPoolDetail = (poolName) => { ElementPlus.ElMessage(`进入【${poolName}】详细管理页面`); };
+
+                return {
+                    activeMenu, menuItems, switchMenu,
+                    steps, currentStep, loading, tableData, changeStep,
+                    dialogVisible, currentRow, handleDetail, handleRemind,
+                    meetingData, scheduleMeeting, showPoolDetail
+                };
+            }
+        }).use(ElementPlus).mount('#app');
+    </script>
+</body>
+</html>

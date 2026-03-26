@@ -1,0 +1,15 @@
+# 仅部署 HTML 网页，忽略设计文档和办公文件
+*.docx
+*.pptx
+*.pdf
+*.txt
+!llms.txt
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 备份/测试文件
+employee-report-backup.html
+employee-report-broken.html
+test-employee.html

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的成长诊断报告 - 员工端</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2E7D32;
+            --primary-light: #E8F5E9;
+            --primary-border: #C8E6C9;
+            --warn-color: #F57C00;
+            --text-main: #333333;
+            --text-sub: #888888;
+            --bg-body: #FFFFFF;
+            --nav-bg: #F8FAF9;
+        }
+        body { font-family: -apple-system, sans-serif; background: var(--bg-body); color: var(--text-main); margin: 0; padding: 0; }
+        .layout { display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 240px; background: var(--nav-bg); border-right: 1px solid #EAEAEA; display: flex; flex-direction: column; }
+        .user-profile { padding: 40px 20px 20px 20px; text-align: center; }
+        .avatar { width: 72px; height: 72px; border-radius: 50%; background: #FFFFFF; color: var(--primary-color); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; margin: 0 auto 15px auto; border: 2px solid var(--primary-border); }
+        .user-name { font-size: 18px; font-weight: bold; margin-bottom: 6px; }
+        .user-dept { font-size: 13px; color: var(--text-sub); line-height: 1.4; }
+        .nav-menu { padding: 20px 15px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .nav-item { padding: 14px 18px; border-radius: 10px; cursor: pointer; font-size: 15px; transition: all 0.2s; display: flex; align-items: center; gap: 12px; }
+        .nav-item:hover { background: #FFFFFF; }
+        .nav-item.active { background: var(--primary-light); color: var(--primary-color); font-weight: bold; }
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .page-container { flex: 1; padding: 40px 60px; overflow-y: auto; display: flex; justify-content: center; }
+        .report-paper { width: 100%; max-width: 860px; padding-bottom: 60px; }
+        .report-header { margin-bottom: 40px; }
+        .report-title { font-size: 28px; font-weight: bold; margin-bottom: 12px; }
+        .report-subtitle { font-size: 14px; color: var(--text-sub); }
+        .module { margin-bottom: 50px; }
+        .module-title { font-size: 18px; font-weight: bold; display: flex; align-items: center; margin-bottom: 24px; }
+        .module-title::before { content: ''; width: 4px; height: 18px; background: var(--primary-color); border-radius: 2px; margin-right: 12px; }
+        .position-card { width: 100%; background: linear-gradient(135deg, #F3FAF4 0%, #E8F5E9 100%); border-radius: 12px; padding: 32px 40px; border: 1px solid rgba(46, 125, 50, 0.1); }
+        .pos-title { font-size: 16px; font-weight: bold; color: var(--primary-color); margin-bottom: 16px; }
+        .pos-desc { font-size: 14px; color: #4A5568; line-height: 1.6; margin-bottom: 8px; }
+        .pos-note { font-size: 12px; color: #718096; margin-top: 20px; padding-top: 15px; border-top: 1px dashed rgba(46, 125, 50, 0.2); }
+        .interpret-text { font-size: 15px; color: #4A5568; line-height: 1.8; background: #FAFAFA; padding: 20px 24px; border-radius: 10px; }
+        .core-focus { display: inline-block; background: var(--primary-light); color: var(--primary-color); padding: 4px 8px; border-radius: 4px; font-weight: bold; margin-top: 12px; }
+        .swot-layout { display: flex; gap: 30px; align-items: stretch; }
+        .radar-container { width: 380px; flex-shrink: 0; }
+        .swot-right { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+        .swot-col { background: #FAFAFA; padding: 20px 24px; border-radius: 12px; }
+        .swot-col.good { border-left: 4px solid var(--primary-color); }
+        .swot-col.bad { border-left: 4px solid var(--warn-color); }
+        .swot-title { font-weight: bold; font-size: 16px; margin-bottom: 20px; }
+        .swot-title.good { color: var(--primary-color); }
+        .swot-title.bad { color: var(--warn-color); }
+        .swot-list { margin: 0; padding-left: 0; list-style: none; font-size: 14px; line-height: 1.8; color: #4A5568; }
+        .swot-list li { margin-bottom: 15px; position: relative; padding-left: 20px; }
+        .swot-col.good li::before { content: '✓'; color: var(--primary-color); position: absolute; left: 0; font-weight: bold; }
+        .swot-col.bad li::before { content: '!'; color: var(--warn-color); position: absolute; left: 5px; font-weight: bold; }
+        .swot-advice { background: #FFF5E6; border-radius: 6px; padding: 12px 15px; font-size: 13px; margin-top: 10px; color: #9C4221; }
+        .plan-section { margin-bottom: 25px; padding: 20px; background: #F9FAFB; border-radius: 10px; border: 1px solid #E5E7EB; }
+        .plan-sec-title { font-size: 15px; font-weight: bold; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .plan-sec-title.must { color: var(--primary-color); }
+        .plan-time { font-size: 12px; color: var(--text-sub); font-weight: normal; }
+        .course-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px dashed #E5E7EB; }
+        .course-item:last-child { border-bottom: none; }
+        .course-name { font-size: 14px; color: var(--text-main); flex: 1; }
+        .btn-learn { background: var(--primary-color); color: white; border: none; padding: 6px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+        .btn-learn:hover { opacity: 0.9; }
+        .dev-path { font-size: 14px; line-height: 1.8; padding: 20px; background: #F8FAFC; border-radius: 10px; border: 1px dashed #CBD5E0; }
+        .path-highlight { color: var(--primary-color); font-weight: bold; }
+        .record-entry { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 24px; display: flex; align-items: center; cursor: pointer; transition: all 0.3s; }
+        .record-entry:hover { border-color: var(--primary-color); transform: translateY(-2px); }
+        .record-link { color: var(--text-main); font-weight: bold; font-size: 15px; margin-right: auto; }
+        .footer-note { text-align: center; color: #A0AEC0; font-size: 13px; margin-top: 40px; line-height: 1.6; }
+        .history-timeline { position: relative; padding-left: 30px; }
+        .history-node { position: relative; margin-bottom: 30px; }
+        .history-node::before { content: ''; position: absolute; left: -25px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary-color); box-shadow: 0 0 0 3px var(--primary-light); }
+        .history-node::after { content: ''; position: absolute; left: -19px; top: 17px; bottom: -30px; width: 2px; background: #E2E8F0; }
+        .history-node:last-child::after { display: none; }
+        .h-year { font-size: 13px; color: #718096; font-weight: bold; margin-bottom: 6px; }
+        .h-title { font-size: 18px; font-weight: bold; color: var(--text-main); margin-bottom: 8px; }
+        .h-desc { font-size: 14px; color: #4A5568; line-height: 1.5; }
+        .h-tag { display: inline-block; padding: 2px 8px; background: #F1F5F9; color: #475569; border-radius: 4px; font-size: 12px; margin-right: 8px; }
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s, transform 0.3s; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(10px); }
+    </style>
+</head>
+<body><div id="app">
+  <div class="layout">
+    <div class="sidebar">
+      <div class="user-profile">
+        <div class="avatar">张</div>
+        <div class="user-name">张小明</div>
+        <div class="user-dept">产品经理 · P6</div>
+      </div>
+      <div class="nav-menu">
+        <div class="nav-item" :class="{active: page === 'report'}" @click="page = 'report'">
+          <span>📊</span><span>成长诊断主报告</span>
+        </div>
+        <div class="nav-item" :class="{active: page === 'history'}" @click="page = 'history'">
+          <span>📈</span><span>历年成长轨迹</span>
+        </div>
+        <div class="nav-item" :class="{active: page === 'plan'}" @click="page = 'plan'">
+          <span>📚</span><span>我的学习计划</span>
+        </div>
+        <div class="nav-item" :class="{active: page === 'comm'}" @click="page = 'comm'">
+          <span>💬</span><span>上级沟通面谈</span>
+        </div>
+      </div>
+    </div>
+    <div class="main-content">
+      <div class="page-container">
+        <div class="report-paper">
+          <!-- 成长诊断主报告 -->
+          <div v-if="page === 'report'">
+            <div class="report-header">
+              <div class="report-title">我的成长诊断报告</div>
+              <div class="report-subtitle">2026年3月 · 年度评估</div>
+            </div>
+            <div class="module">
+              <div class="module-title">我的定位</div>
+              <div class="position-card">
+                <div class="pos-title">稳健发展者</div>
+                <div class="pos-desc">你在当前岗位表现稳定，具备扎实的专业能力和良好的工作态度。继续保持现有优势，同时关注能力提升机会，将助力你实现更大突破。</div>
+                <div class="pos-note">💡 基于你的绩效表现和潜力评估综合判定</div>
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">定位解读</div>
+              <div class="interpret-text">
+                作为<span class="core-focus">稳健发展者</span>，你在产品规划和需求分析方面表现出色，能够准确把握用户需求。建议加强数据分析能力和技术理解深度，这将帮助你在产品决策时更加精准。
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">我的能力特征与提升建议</div>
+              <div class="swot-layout">
+                <div class="radar-container">
+                  <div id="radarChart" style="width:100%;height:360px;"></div>
+                </div>
+                <div class="swot-right">
+                  <div class="swot-col good">
+                    <div class="swot-title good">优势能力</div>
+                    <ul class="swot-list">
+                      <li>执行力强，能够高效完成任务</li>
+                      <li>人际协调能力突出，团队合作顺畅</li>
+                    </ul>
+                  </div>
+                  <div class="swot-col bad">
+                    <div class="swot-title bad">提升建议</div>
+                    <ul class="swot-list">
+                      <li>学习力：建议参加数据分析课程</li>
+                      <li>成就力：尝试主导跨部门项目</li>
+                    </ul>
+                    <div class="swot-advice">💡 重点关注数据驱动决策能力的培养</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">推荐学习计划</div>
+              <div class="plan-section">
+                <div class="plan-sec-title must">必修课程<span class="plan-time">3个月内完成</span></div>
+                <div class="course-item">
+                  <span class="course-name">数据分析基础与实战</span>
+                  <button class="btn-learn" @click="alert('开始学习')">开始学习</button>
+                </div>
+                <div class="course-item">
+                  <span class="course-name">产品经理的技术思维</span>
+                  <button class="btn-learn" @click="alert('开始学习')">开始学习</button>
+                </div>
+              </div>
+              <div class="plan-section">
+                <div class="plan-sec-title">选修课程<span class="plan-time">建议选择1-2门</span></div>
+                <div class="course-item">
+                  <span class="course-name">用户增长策略与实践</span>
+                  <button class="btn-learn" @click="alert('开始学习')">开始学习</button>
+                </div>
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">发展方向建议</div>
+              <div class="dev-path">
+                <span class="path-highlight">专业深化路径：</span>继续深耕产品领域，向高级产品经理方向发展，提升行业洞察力和战略思维。<br><br>
+                <span class="path-highlight">横向拓展路径：</span>拓展技术或运营能力，成为复合型产品人才，参与跨职能项目。
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">成长记录入口</div>
+              <div class="record-entry" @click="page='history'">
+                <span class="record-link">查看我的历年成长轨迹 →</span>
+              </div>
+            </div>
+          </div>
+          <!-- 历年成长轨迹 -->
+          <div v-if="page === 'history'">
+            <div class="report-header">
+              <div class="report-title">历年成长轨迹</div>
+              <div class="report-subtitle">记录你的每一步成长</div>
+            </div>
+            <div class="module">
+              <div class="history-timeline">
+                <div class="history-node">
+                  <div class="h-year">2026年</div>
+                  <div class="h-title">稳健发展者</div>
+                  <div class="h-desc">绩效优秀，专业能力扎实。重点提升数据分析和技术理解能力。</div>
+                  <div style="margin-top:10px;">
+                    <span class="h-tag">执行力 85分</span>
+                    <span class="h-tag">人际力 82分</span>
+                  </div>
+                </div>
+                <div class="history-node">
+                  <div class="h-year">2025年</div>
+                  <div class="h-title">快速成长期</div>
+                  <div class="h-desc">从P5晋升至P6，主导了3个重要产品项目，用户满意度提升20%。</div>
+                  <div style="margin-top:10px;">
+                    <span class="h-tag">晋升</span>
+                    <span class="h-tag">项目突破</span>
+                  </div>
+                </div>
+                <div class="history-node">
+                  <div class="h-year">2024年</div>
+                  <div class="h-title">基础积累期</div>
+                  <div class="h-desc">入职第一年，快速适应团队，完成产品基础培训，参与2个项目。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 我的学习计划 -->
+          <div v-if="page === 'plan'">
+            <div class="report-header">
+              <div class="report-title">我的学习计划</div>
+              <div class="report-subtitle">系统化提升，持续成长</div>
+            </div>
+            <div class="module">
+              <div class="module-title">进行中的课程</div>
+              <div class="plan-section">
+                <div class="course-item">
+                  <span class="course-name">数据分析基础与实战</span>
+                  <span style="font-size:13px;color:#888;">进度: 60%</span>
+                </div>
+                <div class="course-item">
+                  <span class="course-name">产品经理的技术思维</span>
+                  <span style="font-size:13px;color:#888;">进度: 30%</span>
+                </div>
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">待开始课程</div>
+              <div class="plan-section">
+                <div class="course-item">
+                  <span class="course-name">用户增长策略与实践</span>
+                  <button class="btn-learn" @click="alert('开始学习')">开始学习</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 上级沟通面谈 -->
+          <div v-if="page === 'comm'">
+            <div class="report-header">
+              <div class="report-title">上级沟通面谈</div>
+              <div class="report-subtitle">与直属领导的反馈与交流</div>
+            </div>
+            <div class="module">
+              <div class="module-title">最近一次面谈记录</div>
+              <div class="interpret-text">
+                <strong>面谈时间：</strong>2026年3月15日<br>
+                <strong>面谈主题：</strong>Q1季度回顾与发展规划<br><br>
+                <strong>领导反馈：</strong><br>
+                张小明在本季度表现优秀，产品需求分析能力突出，团队协作积极。建议在数据分析和技术深度方面继续提升，为未来承担更大责任做准备。
+              </div>
+            </div>
+            <div class="module">
+              <div class="module-title">我的反馈与问题</div>
+              <div class="plan-section">
+                <textarea placeholder="在此记录你想与上级沟通的问题或反馈..." style="width:100%;min-height:120px;padding:12px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;"></textarea>
+                <button class="btn-learn" style="margin-top:15px;" @click="alert('反馈已提交')">提交反馈</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const { createApp } = Vue;
+createApp({
+  setup() {
+    const page = Vue.ref('report');
+    
+    Vue.onMounted(() => {
+      const chart = echarts.init(document.getElementById('radarChart'));
+      chart.setOption({
+        radar: {
+          indicator: [
+            { name: '执行力', max: 100 },
+            { name: '学习力', max: 100 },
+            { name: '成就力', max: 100 },
+            { name: '人际力', max: 100 },
+            { name: '心力', max: 100 }
+          ],
+          radius: 120,
+          axisName: { color: '#333', fontSize: 13 }
+        },
+        series: [{
+          type: 'radar',
+          data: [{
+            value: [85, 68, 72, 82, 75],
+            name: '我的能力',
+            areaStyle: { color: 'rgba(46, 125, 50, 0.2)' },
+            lineStyle: { color: '#2E7D32', width: 2 },
+            itemStyle: { color: '#2E7D32' }
+          }]
+        }]
+      });
+    });
+    
+    return { page };
+  }
+}).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>
